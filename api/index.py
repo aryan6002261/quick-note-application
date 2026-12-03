@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import sys
+from urllib.parse import parse_qsl, urlencode
 
 from flask import Flask, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
@@ -24,7 +25,48 @@ from backend.db import (
 
 PUBLIC_DIR = PROJECT_ROOT / "public"
 
-app = Flask(__name__, static_folder=str(PUBLIC_DIR), static_url_path="")
+
+class VercelRewritePathMiddleware:
+    """Restore original /api/... PATH_INFO when Vercel rewrites to /api/index.py."""
+
+    def __init__(self, wsgi_app):
+        self.wsgi_app = wsgi_app
+
+    def __call__(self, environ, start_response):
+        query_pairs = parse_qsl(environ.get("QUERY_STRING", ""), keep_blank_values=True)
+        restored_path = None
+        remaining_pairs = []
+
+        for key, value in query_pairs:
+            if key == "__vercel_path" and restored_path is None:
+                restored_path = value
+            else:
+                remaining_pairs.append((key, value))
+
+        if restored_path is not None:
+            environ["QUERY_STRING"] = urlencode(remaining_pairs)
+            if not restored_path.startswith("/"):
+                restored_path = f"/{restored_path}"
+            environ["PATH_INFO"] = restored_path
+        elif environ.get("PATH_INFO") in {"/api/index.py", "/api/index"}:
+            fallback = (
+                environ.get("HTTP_X_VERCEL_MATCHED_PATH")
+                or environ.get("REQUEST_URI", "")
+            )
+            fallback_path = fallback.split("?", 1)[0]
+            if fallback_path.startswith("/api/") and fallback_path not in {
+                "/api/index.py",
+                "/api/index",
+            }:
+                environ["PATH_INFO"] = fallback_path
+
+        return self.wsgi_app(environ, start_response)
+
+
+# Disable Flask's implicit /<path:filename> catch-all so unknown/API routes never
+# turn into 405 Method Not Allowed on POST/PATCH/DELETE.
+app = Flask(__name__, static_folder=None)
+app.wsgi_app = VercelRewritePathMiddleware(app.wsgi_app)
 
 
 def _validate_tag(raw_tag: object) -> str:
@@ -82,7 +124,19 @@ def serve_index():
     return send_from_directory(PUBLIC_DIR, "index.html")
 
 
-@app.route("/api/health", methods=["GET"])
+@app.route("/styles.css")
+def serve_styles():
+    """Serve SPA stylesheet for local development."""
+    return send_from_directory(PUBLIC_DIR, "styles.css")
+
+
+@app.route("/app.js")
+def serve_script():
+    """Serve SPA client script for local development."""
+    return send_from_directory(PUBLIC_DIR, "app.js")
+
+
+@app.route("/api/health", methods=["GET"], strict_slashes=False)
 def health():
     """Report backend status, active database engine, and note count."""
     storage = get_storage_info()
@@ -96,7 +150,7 @@ def health():
     )
 
 
-@app.route("/api/notes", methods=["GET"])
+@app.route("/api/notes", methods=["GET"], strict_slashes=False)
 def list_notes():
     """Fetch stored notes ordered with pinned and most recently updated first."""
     query_text = request.args.get("q", "")
@@ -113,7 +167,7 @@ def list_notes():
     )
 
 
-@app.route("/api/notes", methods=["POST"])
+@app.route("/api/notes", methods=["POST"], strict_slashes=False)
 def create_note():
     """Validate and save a new note in the database, then return the saved note."""
     payload = request.get_json(silent=True)
@@ -131,7 +185,7 @@ def create_note():
     return jsonify({"note": note}), 201
 
 
-@app.route("/api/notes/<int:note_id>", methods=["PATCH"])
+@app.route("/api/notes/<int:note_id>", methods=["PATCH"], strict_slashes=False)
 def update_note(note_id: int):
     """Update an existing note's title, content, tag, or pinned status."""
     payload = request.get_json(silent=True)
@@ -166,7 +220,7 @@ def update_note(note_id: int):
     return jsonify({"note": note}), 200
 
 
-@app.route("/api/notes/<int:note_id>", methods=["DELETE"])
+@app.route("/api/notes/<int:note_id>", methods=["DELETE"], strict_slashes=False)
 def delete_note(note_id: int):
     """Delete a note from the database by ID."""
     deleted = repo.delete_note(note_id)

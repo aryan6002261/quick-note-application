@@ -132,6 +132,43 @@ class QuickNoteApiTestCase(unittest.TestCase):
         missing_delete = self.client.delete("/api/notes/99999")
         self.assertEqual(missing_delete.status_code, 404)
 
+    def test_vercel_rewrite_path_restoration(self) -> None:
+        # Simulate Vercel rewriting /api/notes -> /api/index.py?__vercel_path=/api/notes
+        post_res = self.client.post(
+            "/api/index.py?__vercel_path=/api/notes",
+            json={"title": "Vercel", "content": "Rewrite works", "tag": "work"},
+        )
+        self.assertEqual(post_res.status_code, 201)
+        note_id = post_res.get_json()["note"]["id"]
+
+        # Simulate client query string alongside __vercel_path
+        get_res = self.client.get(
+            "/api/index.py?__vercel_path=/api/notes&q=Rewrite&tag=work"
+        )
+        self.assertEqual(get_res.status_code, 200)
+        self.assertEqual(get_res.get_json()["count"], 1)
+
+        # Simulate PATCH and DELETE with multi-segment path
+        patch_res = self.client.patch(
+            f"/api/index.py?__vercel_path=/api/notes/{note_id}",
+            json={"pinned": True},
+        )
+        self.assertEqual(patch_res.status_code, 200)
+        self.assertTrue(patch_res.get_json()["note"]["pinned"])
+
+        del_res = self.client.delete(
+            f"/api/index.py?__vercel_path=/api/notes/{note_id}"
+        )
+        self.assertEqual(del_res.status_code, 200)
+
+        # Simulate fallback via X-Vercel-Matched-Path when __vercel_path is absent
+        health_res = self.client.get(
+            "/api/index.py",
+            headers={"X-Vercel-Matched-Path": "/api/health"},
+        )
+        self.assertEqual(health_res.status_code, 200)
+        self.assertTrue(health_res.get_json()["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

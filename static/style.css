@@ -1,0 +1,56 @@
+body {
+  background-color: #f4f6f9 !important;
+  color: #1d1d1f;
+  min-height: 100vh;
+}
+
+.brand-badge {
+  width: 32px;
+  height: 32px;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+}
+
+.card {
+  border-radius: 0.85rem;
+}
+
+.form-control {
+  border-radius: 0.65rem;
+  resize: vertical;
+}
+
+.form-control:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.15);
+}
+
+.btn-primary {
+  background-color: #2563eb;
+  border-color: #2563eb;
+  border-radius: 0.65rem;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background-color: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+.empty-card {
+  border: 1px dashed #ced4da;
+}
+
+.note-card {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.note-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0.35rem 0.9rem rgba(15, 23, 42, 0.08) !important;
+}
+
+.note-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}

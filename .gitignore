@@ -1,9 +1,7 @@
-__pycache__/
-*.py[cod]
 .venv/
-venv/
-data/
+__pycache__/
 *.db
-.vercel/
+*.sqlite3
 .env
-.env.*
+.*_check_marker
+.vercel

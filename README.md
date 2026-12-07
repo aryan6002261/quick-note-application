@@ -2,6 +2,8 @@
 
 A responsive single-page note-taking web app built with Python (Flask), SQLite/PostgreSQL, Bootstrap 5, and `fetch()` — ready for local evaluation and serverless deployment on Vercel.
 
+**Live Demo:** https://quickk-notes.vercel.app/
+
 ![Screenshot](screenshot.png)
 
 ## Built with
@@ -36,11 +38,17 @@ python3 -m venv .venv
 Open http://127.0.0.1:5000 in your browser. If port 5000 is already in use, set `PORT=5001` before starting `app.py` (for example, `$env:PORT=5001` in PowerShell or `PORT=5001 .venv/bin/python app.py` on macOS/Linux).
 
 ## Deploy on Vercel
-This repository includes [vercel.json](vercel.json), which routes requests to [app.py](app.py) as a Python Serverless Function:
+Live URL: https://quickk-notes.vercel.app/
+
+This repository includes [vercel.json](vercel.json), which routes requests to [app.py](app.py) as a Python Serverless Function (`https://quickk-notes.vercel.app` is also included in `ALLOWED_ORIGINS` in [app.py](app.py)):
 
 1. Push this repository to GitHub.
 2. Open [Vercel](https://vercel.com), click **Add New → Project**, and import the repository.
 3. Keep the root directory as `./` and click **Deploy** (Vercel detects `app.py` and `requirements.txt` automatically).
+4. You can also verify the deployed API with:
+   ```bash
+   python check_notes.py --base https://quickk-notes.vercel.app
+   ```
 
 > **Database persistence on Vercel:**
 > - **Zero-config**: When no environment variables are set, the app detects `VERCEL=1` and stores SQLite data in `/tmp/notes.db` (ephemeral across cold starts because Vercel's deployment filesystem is read-only).

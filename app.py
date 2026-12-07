@@ -21,8 +21,31 @@ from flask import Flask, jsonify, request
 DEFAULT_DB_PATH = Path(__file__).with_name("notes.db")
 VERCEL_TMP_DB_PATH = Path("/tmp/notes.db")
 MAX_LENGTH = 1000
+ALLOWED_ORIGINS = {
+    "https://quickk-notes.vercel.app",
+    "http://127.0.0.1:5000",
+    "http://localhost:5000",
+    "http://127.0.0.1:5001",
+    "http://localhost:5001",
+    *{
+        origin.strip().rstrip("/")
+        for origin in os.environ.get("ALLOWED_ORIGINS", "").split(",")
+        if origin.strip()
+    },
+}
 
 app = Flask(__name__)
+
+
+@app.after_request
+def add_cors_headers(response):
+    origin = request.headers.get("Origin", "").rstrip("/")
+    if origin in ALLOWED_ORIGINS:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        response.headers["Vary"] = "Origin"
+    return response
 
 
 def _database_url() -> str:

@@ -7,8 +7,12 @@
   },
   "rewrites": [
     {
-      "source": "/(.*)",
-      "destination": "/app.py"
+      "source": "/",
+      "destination": "/app.py?__vercel_path=/"
+    },
+    {
+      "source": "/:path*",
+      "destination": "/app.py?__vercel_path=/:path*"
     }
   ]
 }

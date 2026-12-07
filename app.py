@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 import sqlite3
 import ssl
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, parse_qsl, unquote, urlencode, urlparse
 
 from flask import Flask, jsonify, request
 
@@ -34,7 +34,48 @@ ALLOWED_ORIGINS = {
     },
 }
 
+class VercelRewritePathMiddleware:
+    """Restore original PATH_INFO when Vercel rewrites requests to /app.py."""
+
+    def __init__(self, wsgi_app):
+        self.wsgi_app = wsgi_app
+
+    def __call__(self, environ, start_response):
+        query_pairs = parse_qsl(environ.get("QUERY_STRING", ""), keep_blank_values=True)
+        restored_path = None
+        remaining_pairs = []
+
+        for key, value in query_pairs:
+            if key == "__vercel_path" and restored_path is None:
+                restored_path = value
+            else:
+                remaining_pairs.append((key, value))
+
+        if restored_path is not None:
+            environ["QUERY_STRING"] = urlencode(remaining_pairs)
+            if not restored_path.startswith("/"):
+                restored_path = f"/{restored_path}"
+            while restored_path.startswith("//"):
+                restored_path = restored_path[1:]
+            environ["PATH_INFO"] = restored_path
+        elif environ.get("PATH_INFO") in {"/app.py", "/app"}:
+            fallback = (
+                environ.get("HTTP_X_VERCEL_MATCHED_PATH")
+                or environ.get("REQUEST_URI", "")
+            )
+            fallback_path = fallback.split("?", 1)[0]
+            if fallback_path and fallback_path not in {"/app.py", "/app"}:
+                environ["PATH_INFO"] = (
+                    fallback_path if fallback_path.startswith("/") else f"/{fallback_path}"
+                )
+            else:
+                environ["PATH_INFO"] = "/"
+
+        return self.wsgi_app(environ, start_response)
+
+
 app = Flask(__name__)
+app.wsgi_app = VercelRewritePathMiddleware(app.wsgi_app)
 
 
 @app.after_request
